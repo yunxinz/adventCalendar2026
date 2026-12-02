@@ -1,0 +1,674 @@
+/* Advent 2026
+   The page is the object: a striped card beside the room where the photographs hang.
+   Colour is taken from the subject (pine, snow, one berry); the writing is a pen hand that comes with Apple's systems. */
+
+@property --k {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+:root {
+  --ground: #0A2B22;
+  --ground-2: #0F3A2D;
+  --well: #0F4A38;
+  --paper: #F5F8F6;
+  --ink: #0B3528;
+  --ink-soft: #3D6656;
+  --snow: #F5F8F6;
+  --snow-soft: #B9CFC4;
+  --accent: #C8102E;
+  --flap: #135A44;
+  --flap-locked: #D8E5DD;
+
+  /* HanziPen SC is on Mac, iPhone and iPad; after it a hand-written face that loads from the network (see index.html),
+     then whatever each system has in a written hand */
+  --font: "HanziPen SC", "HanziPen TC", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", cursive;
+  --step-small: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --step-body: clamp(1.125rem, 1.05rem + 0.4vw, 1.25rem);
+  --step-lead: clamp(1.375rem, 1.2rem + 0.7vw, 1.5rem);
+  --step-head: clamp(2.25rem, 3.2vw, 3.25rem);
+  --step-display: clamp(2.75rem, 5.2vw, 4.75rem);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --t-press: 140ms;
+  --t-hover: 180ms;
+  --t-ui: 240ms;
+  --t-reveal: 800ms;
+  --t-open: 1200ms;
+
+  --gutter: 16px;
+  --pad: 20px;
+  --bar: 20px;
+  --admin-bar: 0px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--snow);
+  font: 400 var(--step-body) / 1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p, dl, dd, ul, li, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+/* the words of a Chinese sentence, each kept whole when the line wraps */
+.w { white-space: nowrap; }
+img { display: block; }
+button { font: inherit; color: inherit; background: none; padding: 0; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+::selection { background: var(--accent); color: var(--snow); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pane :focus-visible, .door:focus-visible { outline-color: var(--snow); }
+.view__hit:focus-visible, .view__pick:focus-visible { outline-offset: -6px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 60;
+  padding: 10px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+.notice {
+  margin: var(--gutter);
+  padding: 16px 20px;
+  background: var(--paper);
+  color: var(--ink);
+  max-width: 70ch;
+  line-height: 1.5;
+}
+
+/* Stripes: a row of filled blocks, pine and paper */
+.stripe { display: flex; overflow: hidden; background: var(--paper); }
+.stripe i { flex: 0 0 var(--bar); height: 100%; background: var(--ink); }
+.stripe i:nth-child(even) { background: var(--paper); }
+.stripe--trim { --bar: 14px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  background: var(--ink);
+  color: var(--snow);
+  font-weight: 700;
+  transition: background-color var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
+}
+.btn:hover { background: var(--flap); }
+.btn:active { transform: translateY(1px); }
+.btn--quiet {
+  background: none;
+  color: var(--ink);
+  padding: 0 2px;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+.btn--quiet:hover { background: none; color: var(--accent); }
+
+.link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; transition: color var(--t-hover) var(--ease-out); }
+.link:hover { color: var(--accent); }
+
+/* Music: the song's one control, an icon alone, in the card's foot. "on" while the song is sounding: the note with its sound
+   bars. "off" while the page is silent: the note struck through. That is also how it stands until the visitor's first tap,
+   which is the browser's condition for letting a page sound */
+.music {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  border: 1.5px solid currentColor;
+  transition: color var(--t-hover) var(--ease-out), background-color var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
+}
+/* a finger landing just outside the ring still hits the button */
+.music::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+.music:active { transform: translateY(1px); }
+.music[data-state="on"] { background: var(--ink); color: var(--snow); border-color: transparent; }
+.music__icon { width: 24px; height: 24px; }
+.music[data-state="on"] .music__icon--off,
+.music[data-state="off"] .music__icon--on { display: none; }
+/* the bars move while the song sounds */
+@keyframes music-bar { 50% { transform: scaleY(.3); } }
+@media (prefers-reduced-motion: no-preference) {
+  .music[data-state="on"] .music__bar { transform-box: fill-box; transform-origin: 50% 100%; animation: music-bar 900ms ease-in-out infinite; }
+  .music[data-state="on"] .music__bar:nth-of-type(2) { animation-duration: 640ms; }
+  .music[data-state="on"] .music__bar:nth-of-type(3) { animation-duration: 1120ms; animation-delay: -400ms; }
+}
+@media (hover: hover) {
+  .music:hover { color: var(--accent); }
+  .music[data-state="on"]:hover { background: var(--accent); color: var(--snow); }
+}
+/* The same control in the bar over an open door on phones, drawn like the close button beside it */
+.music.music--icon { display: none; width: 44px; height: 44px; color: var(--snow-soft); border: 0; }
+.pane.is-overlay .music--icon { display: inline-grid; }
+.music.music--icon::after { content: none; }
+.music.music--icon[data-state="on"] { background: none; color: var(--snow); }
+@media (hover: hover) {
+  .music.music--icon:hover { color: var(--snow); background: var(--flap); }
+}
+
+/* ---------- The first screen: the card and the room ---------- */
+.hero { display: flex; flex-direction: column; padding: var(--gutter); }
+.pane:not(.is-overlay) { display: none; }
+
+/* The room: the picture pane.
+   The sheet's least and greatest height change with the pane's state (and with the window's size, further down); they are set here,
+   above the sheet, and both the sheet and its hidden twin (.slip__rule) take them */
+.pane {
+  --sheet-min: 0px;
+  --sheet-max: none;
+  position: relative;
+  height: 48svh;
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground-2);
+  color: var(--snow);
+  overflow: hidden;
+}
+.pane__bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  height: 0;
+  padding: 0 6px 0 var(--pad);
+  overflow: hidden;
+  visibility: hidden;
+  transition: height var(--t-open) var(--ease-expo), visibility 0s linear var(--t-open);
+}
+.pane[data-state="peek"] .pane__bar,
+.pane[data-state="reveal"] .pane__bar,
+.pane[data-state="locked"] .pane__bar { height: 48px; visibility: visible; transition: height var(--t-open) var(--ease-expo), visibility 0s; }
+.pane.is-overlay .pane__bar { transition: none; }
+.pane__day { color: var(--snow-soft); }
+.pane__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transition: background-color var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
+}
+.pane__close:hover { background: var(--flap); }
+.pane__close:active { transform: translateY(1px); }
+
+.pane__window { position: relative; flex: 1 1 0; min-height: 0; margin: 0 var(--pad) var(--pad); }
+.pane__window .view { position: absolute; inset: 0; }
+
+/* at rest the frame shows nothing or the photographs already revealed; with a day it shows that day */
+.pane:not([data-state="rest"]) .view--rest,
+.pane[data-state="rest"] .view--day { visibility: hidden; }
+
+/* the paper slip under the frame: the prompt at rest, the day's words once a door is open.
+   Its height is the height of its words (the page sets it, between the sheet's least and greatest height), so that it can move
+   from one height to the next */
+.slip {
+  flex: 0 0 auto;
+  min-height: var(--sheet-min);
+  max-height: var(--sheet-max);
+  margin: 14px var(--pad) var(--pad);
+  padding: 20px 24px;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  color-scheme: light;
+  scrollbar-width: thin;
+  /* the sheet's minimum changes with the pane's state (below); it moves with the height, so that the sheet grows as smoothly as it shrinks */
+  transition:
+    height var(--t-open) var(--ease-expo),
+    min-height var(--t-open) var(--ease-expo);
+}
+.slip__prompt { font-size: var(--step-lead); line-height: 1.4; }
+.slip__title { font-size: var(--step-lead); font-weight: 700; line-height: 1.3; }
+.slip__text { margin-top: 12px; }
+.slip__text p + p { margin-top: 10px; }
+.slip__meta { margin-top: 6px; color: var(--ink-soft); }
+/* the clue, quoted above the words that answer it: a berry line in the margin, the words in the softer ink, as if pencilled in before the rest */
+.slip__hint { margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--accent); color: var(--ink-soft); }
+.slip__hint::before { content: "“"; }
+.slip__hint::after { content: "”"; }
+.slip__soon { margin-top: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.slip__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 18px; }
+/* the words are measured inside their own box (every margin of theirs stays in it), so that the slip's height can follow them */
+/* the slip's hidden twin: nothing to see, only the sheet's least and greatest height, which the page reads at any moment,
+   also while the slip is moving between two heights */
+.slip__rule {
+  position: absolute;
+  width: 0;
+  height: 0;
+  min-height: var(--sheet-min);
+  max-height: var(--sheet-max);
+  visibility: hidden;
+  pointer-events: none;
+}
+.slip__inner { display: flow-root; }
+.slip__inner > :first-child { margin-top: 0; }
+/* only in preview mode: the fields of the day that are still empty */
+.slip__gaps { margin-top: 16px; font-size: var(--step-small); color: var(--ink-soft); }
+.slip.is-in .slip__inner { animation: slip-in 360ms var(--ease-out) both; }
+
+/* The card: front */
+.card {
+  position: relative;
+  z-index: 1;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.ribbon { position: relative; height: 40px; }
+.ribbon__stripe { height: 100%; }
+.ribbon__name {
+  position: absolute;
+  inset: 0 auto auto;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 40px;
+  line-height: 40px;
+  padding: 0 22px;
+  background: var(--ink);
+  color: var(--snow);
+  font-size: max(var(--step-body), 1.25rem);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.card__head { padding: 20px var(--pad) 0; text-align: center; }
+.card__title { font-size: var(--step-display); font-weight: 700; line-height: 1.05; }
+.card__intro { max-width: 30ch; margin: 12px auto 0; font-size: max(var(--step-body), 1.1875rem); line-height: 1.45; text-wrap: balance; }
+
+.action {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin-top: 22px;
+  padding: 0 30px;
+  background: var(--ink);
+  color: var(--snow);
+  font-weight: 700;
+  transition: background-color var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
+}
+.action__label { transition: transform var(--t-hover) var(--ease-out); }
+.action__stripe { position: absolute; inset: auto 0 0; height: 8px; transform: translateY(100%); background: none; transition: transform var(--t-hover) var(--ease-out); }
+.action__stripe i { background: var(--snow); }
+.action__stripe i:nth-child(even) { background: none; }
+.action:hover { background: var(--flap); }
+.action:hover .action__stripe,
+.action:focus-visible .action__stripe { transform: none; }
+.action:hover .action__label { transform: translateY(-3px); }
+.action:active { transform: translateY(1px); }
+
+/* The 25 doors. Behind each flap: a dark well, a white square frame, a number tag. Nothing of the day's picture
+   stands there until the door has been opened. */
+.doors { margin: 20px var(--pad) 0; }
+.doors__grid {
+  --door: min(calc((100vw - 104px) / 5), 168px);
+  display: grid;
+  grid-template-columns: repeat(5, var(--door));
+  gap: 6px;
+  justify-content: center;
+}
+.door {
+  position: relative;
+  width: var(--door);
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--well);
+  perspective: calc(var(--door) * 5);
+}
+.door__well { position: absolute; inset: 0; padding: 5px; }
+.door__well .view { width: 100%; height: 100%; }
+.door__chip {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  background: var(--ink);
+  color: var(--snow);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.door__flap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--flap);
+  color: var(--snow);
+  transform-origin: 0 50%;
+  backface-visibility: hidden;
+  transition: transform var(--t-open) var(--ease-expo), background-color var(--t-ui) var(--ease-out);
+}
+.door__num {
+  font-size: clamp(1.25rem, calc(var(--door) * 0.32), 2.5rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.door[data-state="locked"] .door__flap { background: var(--flap-locked); color: var(--ink-soft); }
+.door[data-state="today"] .door__flap { background: var(--accent); }
+.door[data-state="peeked"] .door__flap,
+.door[data-state="revealed"] .door__flap { transform: rotateY(-165deg); }
+/* a door only peeked into shows its picture dimmed; opened fully, bright */
+.door__well img { transition: opacity var(--t-hover) var(--ease-out); }
+.door[data-state="peeked"] .door__well img { opacity: 0.6; }
+@media (hover: hover) {
+  .door[data-state="peeked"]:hover .door__well img { opacity: 1; }
+}
+
+@media (hover: hover) {
+  .door[data-state="ready"]:hover .door__flap,
+  .door[data-state="today"]:hover .door__flap { transform: rotateY(-40deg); }
+  .door[data-state="locked"]:hover .door__flap { transform: rotateY(-8deg); }
+}
+.door.is-rattle .door__flap { animation: rattle 460ms var(--ease-out); }
+
+.card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin: 20px var(--pad) 0;
+  padding-bottom: 24px;
+}
+.card__progress { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+/* ---------- A view: any photograph, in any proportions ---------- */
+/* .view is the space; .view__fit is the photograph's own frame (white until a photo is in it);
+   .view__mask is the opening that shows all of it, or one round slice of it. */
+.view { position: relative; container-type: size; display: grid; place-items: center; overflow: clip; }
+.view--contain { place-items: start center; }
+.view__fit { position: relative; aspect-ratio: var(--ar, 0.75); container-type: size; background: var(--paper); }
+.view--cover .view__fit { width: max(100cqw, calc(100cqh * var(--ar, 0.75))); }
+.view--contain .view__fit { width: min(100cqw, calc(100cqh * var(--ar, 0.75))); }
+
+.view__mask {
+  --r: calc(min(50cqw, 50cqh) * 0.72);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: inset(0 round 0);
+  transition: clip-path var(--t-reveal) var(--ease-expo);
+}
+.view[data-mode="peek"] .view__mask { clip-path: inset(calc(50cqh - var(--r)) calc(50cqw - var(--r)) round var(--r)); }
+.view[data-mode="hidden"] .view__mask { clip-path: inset(50cqh 50cqw round 1px); }
+/* the frame is white: shut, empty, or at rest. With a picture in it, a day's frame is the green field the round window sits in,
+   and it stays green while the window opens onto the photograph (which then covers all of it) */
+.view--day[data-mode="peek"] .view__fit,
+.view--day[data-mode="full"]:not(.is-empty) .view__fit { background: var(--flap); transition: background-color var(--t-reveal) var(--ease-expo); }
+
+.view__mask img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: 0 0;
+  --k: 0;
+  transition: --k var(--t-reveal) var(--ease-expo);
+  /* --k 1: the slice (the chosen point, brought to the centre and enlarged); --k 0: the whole photograph */
+  transform: translate(calc(var(--k) * (50 - var(--z) * var(--fx)) * 1%), calc(var(--k) * (50 - var(--z) * var(--fy)) * 1%))
+    scale(calc(1 + (var(--z) - 1) * var(--k)));
+}
+/* the round window holds the middle of the photograph, enlarged, only when the day brings no clue picture of its own
+   (slice on, or a day without a thumb) */
+.view[data-mode="peek"] .view__mask .view__full:only-child { --k: 1; }
+.view.is-still .view__fit,
+.view.is-still .view__mask,
+.view.is-still .view__mask img { transition: none; }
+
+/* the clue: the day's own square picture, lying over the photograph and as large as the round window. At the reveal it grows with
+   the window, so that the window is always this picture magnified, until it covers the whole frame; there it dissolves into the photograph */
+.view__mask .view__thumb {
+  --side: calc(min(100cqw, 100cqh) * 0.72);
+  z-index: 1;
+  inset: auto;
+  top: calc(50cqh - var(--side) / 2);
+  left: calc(50cqw - var(--side) / 2);
+  width: var(--side);
+  height: var(--side);
+  transform: none;
+  transition:
+    top var(--t-reveal) var(--ease-expo),
+    left var(--t-reveal) var(--ease-expo),
+    width var(--t-reveal) var(--ease-expo),
+    height var(--t-reveal) var(--ease-expo),
+    opacity 420ms var(--ease-out) 320ms;
+}
+.view[data-mode="full"] .view__thumb {
+  --side: max(100cqw, 100cqh);
+  opacity: 0;
+}
+/* the photograph did not arrive: the clue picture stays, enlarged */
+.view.is-empty .view__thumb { opacity: 1; }
+/* no picture arrived: an empty white window */
+.view__mask.is-blank { background: var(--paper); }
+
+/* the frame at rest: the photographs already revealed, changing slowly */
+.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1600ms var(--ease-in-out); }
+.cover.is-on { opacity: 1; }
+
+.view__hit,
+.view__pick { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.view__pick { cursor: crosshair; }
+
+/* ---------- Phones: a door opens over everything ---------- */
+.pane.is-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  height: auto;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+  animation: pane-in 480ms var(--ease-expo) both;
+}
+/* the frame keeps its top edge in every state, so it does not jump when the slip under it grows or shrinks */
+.pane.is-overlay .pane__window { margin: 14px var(--pad) var(--pad); }
+.pane.is-overlay .view--contain { place-items: start center; }
+/* Over the page the slip is as tall as its words (the page sets that height), and no taller than this; it moves only between the clue
+   and the reveal of one day, in the time of the opening: the sheet grows and the frame above it gives way in one movement, instead of
+   both jumping to their new size the moment the answer is asked for */
+.pane.is-overlay { --sheet-max: 46svh; }
+.pane.is-overlay .slip { margin-bottom: calc(var(--pad) + env(safe-area-inset-bottom)); transition: height var(--t-reveal) var(--ease-expo); }
+.slip.is-still,
+.pane.is-overlay .slip.is-still { transition: none; }
+body.is-open { overflow: hidden; }
+
+/* ---------- The back of the card ---------- */
+.back { padding: clamp(80px, 11vw, 160px) var(--gutter) var(--gutter); }
+.back__panel { position: relative; background: var(--paper); color: var(--ink); padding: 56px var(--pad) 24px; }
+.back__scallops { position: absolute; inset: auto 0 100%; display: flex; }
+.back__scallops i { flex: 1 1 0; min-width: 0; aspect-ratio: 2 / 1; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: var(--paper); }
+.back__scallops i + i { margin-left: -1px; }
+.back__scallops i:nth-child(n + 7) { display: none; }
+.back__stripe { height: 8px; margin-bottom: 40px; }
+.back__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "signoff stamp" "text text" "lines lines";
+  column-gap: 24px;
+}
+.back__signoff { grid-area: signoff; align-self: start; padding-top: 8px; font-size: var(--step-head); font-weight: 700; line-height: 1.1; }
+.back__text { grid-area: text; max-width: 30em; margin-top: 20px; }
+.stamp { grid-area: stamp; width: 64px; aspect-ratio: 3 / 4; padding: 6px; background: var(--ink); }
+.stamp__photo { width: 100%; height: 100%; background: var(--paper); background-size: cover; background-position: center; }
+.back__lines { grid-area: lines; display: grid; gap: 4px; margin-top: 32px; font-size: 1.125rem; }
+.back__lines a { display: flex; align-items: center; min-height: 44px; }
+.back__credits { margin-top: 40px; font-size: var(--step-small); color: var(--ink-soft); }
+.back__credits li + li { margin-top: 4px; }
+.back__imprint { margin-top: 48px; text-align: center; font-size: var(--step-small); color: var(--ink-soft); }
+
+/* ---------- Preview mode ---------- */
+/* a strip along the top edge, in view while the page scrolls, so leaving preview mode is always one tap */
+.admin {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 40px;
+  padding: 5px var(--gutter);
+  text-align: center;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--step-small);
+}
+.admin__exit { min-height: 30px; padding: 0 12px; background: var(--ink); color: var(--snow); font-weight: 700; }
+.is-admin { --admin-bar: 40px; }
+
+/* ---------- Slicer (preview mode only) ---------- */
+.slicer { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--ink); }
+.slicer__label { font-weight: 700; }
+.slicer__value { margin-top: 4px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.slicer__row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.key { min-height: 36px; padding: 0 10px; background: var(--ground-2); color: var(--snow); font-weight: 700; transition: background-color var(--t-hover) var(--ease-out); }
+.key:hover { background: var(--flap); }
+
+/* ---------- Widescreens: the card beside the room, both the full height of the window ---------- */
+@media (min-width: 1000px) {
+  :root {
+    --gutter: 16px;
+    --pad: 28px;
+    --bar: 28px;
+  }
+
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gutter); align-items: stretch; }
+
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: calc(100svh - 2 * var(--gutter) - var(--admin-bar));
+    min-height: 620px;
+  }
+  .ribbon { height: 56px; }
+  .ribbon__name { height: 56px; line-height: 56px; padding: 0 28px; }
+  /* the title is as large as one line of the card allows, whatever the window's width */
+  .card__head { container-type: inline-size; padding-top: 16px; }
+  .card__title { font-size: min(10.3cqw, 4.5rem); }
+  .card__intro { max-width: 40ch; margin-top: 10px; }
+  .action { margin-top: 18px; }
+  /* the doors take whatever height the title, the note and the foot leave them: a square each, never overflowing the card.
+     The units of .doors__grid are read from .doors, its container, which is why the grid is a child of it */
+  .doors { container-type: size; align-self: stretch; margin-top: 16px; }
+  .doors__grid {
+    height: 100%;
+    align-content: center;
+    --door: clamp(44px, min(calc((100cqw - 24px) / 5), calc((100cqh - 24px) / 5)), 168px);
+  }
+  .card__foot { margin-top: 16px; padding-bottom: 20px; }
+
+  .pane {
+    --sheet-min: 124px;                     /* short at rest, so the frame is the tall one */
+    /* the most the sheet may take of the window: a day's heading, its quoted clue and its words fit in it at every desk size */
+    --sheet-max: min(54svh, 440px);
+    order: 0;
+    position: sticky;
+    top: calc(var(--gutter) + var(--admin-bar));
+    height: calc(100svh - 2 * var(--gutter) - var(--admin-bar));
+    min-height: 560px;
+  }
+  .pane:not(.is-overlay) { display: flex; }
+  .pane__window { margin: 0 var(--pad); }
+  /* the sheet grows when a day is shown. Beside the card the pane is as tall as the window, so the page gives the slip the height
+     of that day's words (never less than the sheet's minimum, never more than its maximum, past which the slip scrolls) and the
+     photograph takes what is left */
+  .slip { padding: 20px 26px; }
+  /* a day's sheet is never less than about a quarter of the window */
+  .pane:is([data-state="peek"], [data-state="reveal"], [data-state="locked"]) { --sheet-min: clamp(216px, 27svh, 256px); }
+  .pane[data-state="reveal"]:has(.slip.is-bare) { --sheet-min: 124px; }
+
+  .back__panel { margin: 0 calc(100% / 12); padding: 72px 48px 32px; }
+  .back__scallops i:nth-child(n + 7) { display: block; }
+  .back__stripe { margin-bottom: 56px; }
+  /* the stamp keeps the top-right corner for the whole message, as on a card */
+  .back__grid { grid-template-areas: "signoff stamp" "text stamp" "lines lines"; column-gap: 48px; }
+  .stamp { width: 88px; }
+  .back__lines { margin-top: 40px; }
+  .back__imprint { margin-top: 72px; }
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-rise] {
+    opacity: 0;
+    transform: translateY(18px);
+    animation: rise var(--t-reveal) var(--ease-out) forwards;
+    animation-delay: calc(var(--i, 0) * 90ms + 120ms);
+  }
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out);
+    transition-delay: calc(var(--i, 0) * 110ms);
+  }
+  .js [data-reveal].is-in { opacity: 1; transform: none; }
+}
+
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes slip-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pane-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes rattle {
+  0%, 100% { transform: rotateY(0deg); }
+  25% { transform: rotateY(-9deg); }
+  55% { transform: rotateY(6deg); }
+  80% { transform: rotateY(-3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+}

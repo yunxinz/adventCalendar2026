@@ -1,0 +1,8 @@
+# The originals stay out of the repository: they are large, and a photograph often carries the position and the camera in its metadata.
+# The page uses the copies in photos/ (made by tools/make-photos.sh), which carry none of it.
+pictures/
+
+# working files of the design checks
+.taste-skill/
+
+.DS_Store
