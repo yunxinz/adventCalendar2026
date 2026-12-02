@@ -6,6 +6,8 @@ A web template for a Christmas advent calendar: 25 doors, one opening at midnigh
 
 A pure static page: nothing to build, no backend, deploys straight to GitHub Pages. Which doors a visitor has opened is kept only in their own browser.
 
+![2026 Advent Calendar, with a door open on its placeholder day](docs/screenshot.png)
+
 ## Getting started
 
 1. Make your own repository from this one (Use this template), or copy the whole folder.

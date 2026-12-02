@@ -6,6 +6,8 @@
 
 纯静态页面，不需要构建，页面不需要后端，可以直接部署在 GitHub Pages。访客打开过哪些门只记在访客自己的浏览器里。
 
+![2026 Advent Calendar，一扇门开在占位的这一天](docs/screenshot.png)
+
 ## 怎么开始
 
 1. 用这个模板建一个自己的仓库（Use this template），或者把整个文件夹复制走。
